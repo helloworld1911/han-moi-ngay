@@ -1,6 +1,6 @@
 /* Service worker: chạy offline. Đổi số phiên bản khi sửa file để điện thoại tải bản mới. */
-const VERSION = "hanmai-v5";
-const SHELL = ["./", "index.html", "app.js", "plan.js", "vocab.js", "vocab-extra.js", "manifest.webmanifest",
+const VERSION = "hanmai-v6";
+const SHELL = ["./", "index.html", "app.js", "plan.js", "vocab.js", "vocab-extra.js", "grammar-detail-1.js", "grammar-detail-2.js", "grammar-detail-3.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

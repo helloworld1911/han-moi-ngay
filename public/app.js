@@ -126,6 +126,7 @@ let menuOpen = false;
 function extraBadge() { const n = S.tasks.filter(t => !t.done).length; return n ? "<em>" + n + "</em>" : ""; }
 function go(t) {
   if (t !== tab && tab === "vocab") { vMode = null; learn = null; quiz = null; queue = null; }
+  if (t !== tab && tab === "grammar") gOpen = null;
   tab = t; menuOpen = false;
   try { history.replaceState(null, "", "#" + t); } catch (e) {}
   render(); window.scrollTo(0, 0);
@@ -448,16 +449,48 @@ function vVocab() {
 const LV = { s1: "Sơ cấp 1", s2: "Sơ cấp 2", t3: "Trung cấp 3", t4: "Trung cấp 4", c5: "Cao cấp 5", c6: "Cao cấp 6" };
 const ST = ["Chưa học", "Đang học", "Đã thuộc"];
 let gFilter = "all";
+let gOpen = null, gSearch = "";
+const gList = () => {
+  let l = S.grammar.filter(g => gFilter === "all" || (gFilter === "topik" ? g.topik : g.level === gFilter));
+  if (gSearch) { const q = gSearch.toLowerCase(); l = S.grammar.filter(g => (g.form + " " + g.vi).toLowerCase().includes(q)); }
+  return l;
+};
+const gDetail = g => (window.GRAMMAR_DETAIL || {})[g.form] || g.detail || null;
+function vGrammarDetail() {
+  const list = gList(), i = list.findIndex(x => x.id === gOpen), g = S.grammar.find(x => x.id === gOpen);
+  if (!g) { gOpen = null; return vGrammar(); }
+  const d = gDetail(g), prev = i > 0 ? list[i - 1] : null, next = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
+  const sec = (t, body) => body ? `<section class="gsec"><h2>${t}</h2><p>${esc(body)}</p></section>` : "";
+  const exs = d && d.x ? d.x : g.ex ? [[g.ex, ""]] : [];
+  $("#app").innerHTML = `<div class="wrap"><header class="top"><button class="ghost" data-act="gback">‹ Ngữ pháp</button>
+    <h1 class="ko" style="margin-top:12px">${esc(g.form)}</h1>
+    <p style="font-size:20px;margin:0 0 8px">${esc(g.vi)}</p>
+    <div class="daynav"><span class="tag red">${LV[g.level] || esc(g.level)}</span>${g.note ? '<span class="tag">TOPIK</span>' : ""}${i >= 0 ? `<span class="small mute">Mẫu ${i + 1} / ${list.length}</span>` : ""}</div></header>
+    ${g.note ? `<p class="note" style="margin-top:14px"><b>Trong đề TOPIK:</b> ${esc(g.note)}</p>` : ""}
+    <div class="two"><div>
+      ${d ? sec("Cách kết hợp", d.k) + sec("Khi nào dùng", d.u) + sec("Lưu ý, dễ nhầm", d.w)
+        : '<p class="mute" style="margin-top:16px">Mẫu này chưa có giải thích chi tiết. Nhắn gia sư: “Giải thích ngữ pháp ' + esc(g.form) + ' dạng JSON cho app” rồi nhập ở tab Tiến bộ.</p>'}
+    </div><div>
+      <section class="gsec"><h2>Ví dụ</h2><div class="list">${exs.map(([ko, vi]) => `<div class="row"><span></span><div><div class="ko t" style="font-size:18px">${esc(ko)}</div>${vi ? `<div class="mute">${esc(vi)}</div>` : ""}</div><button class="icon" data-say="${esc(ko)}" aria-label="Nghe câu">🔊</button></div>`).join("") || '<p class="mute">Chưa có ví dụ.</p>'}</div></section>
+      <section class="gsec"><h2>Câu của bạn</h2><p class="mute small" style="margin:0 0 6px">Tự đặt 2–3 câu với mẫu này về cuộc sống của bạn, rồi gửi gia sư sửa. Viết ra là cách nhớ ngữ pháp chắc nhất.</p>
+        <textarea id="gmine" class="ko" data-gid="${g.id}" placeholder="예: …">${esc(g.mine || "")}</textarea></section>
+      <section class="gsec"><h2>Mức độ</h2><div class="filters">${ST.map((n, k) => `<button data-gset="${k}" aria-pressed="${(g.st || 0) === k}">${n}</button>`).join("")}</div></section>
+    </div></div>
+    <div class="actions" style="margin-top:20px">${prev ? `<button data-gopen="${prev.id}" style="flex:1">‹ <span class="ko">${esc(prev.form)}</span></button>` : ""}${next ? `<button class="pri" data-gopen="${next.id}" style="flex:1"><span class="ko">${esc(next.form)}</span> ›</button>` : ""}</div></div>`;
+}
 function vGrammar() {
-  const list = S.grammar.filter(g => gFilter === "all" || (gFilter === "topik" ? g.topik : g.level === gFilter));
+  if (gOpen) return vGrammarDetail();
+  const list = gList();
   const known = S.grammar.filter(g => g.st === 2).length;
   $("#app").innerHTML = `<div class="wrap"><header class="top"><h1>Ngữ pháp</h1>
-    <p class="mute">${S.grammar.length} mẫu · ${known} đã thuộc. Nhãn <span class="tag">TOPIK</span> cho biết mẫu này hay ra ở dạng câu nào trong đề TOPIK.</p></header>
-    <div class="filters">${[["all", "Tất cả"], ["topik", "TOPIK"], ...Object.entries(LV)].map(([k, n]) => `<button data-gf="${k}" aria-pressed="${gFilter === k}">${n}</button>`).join("")}</div>
-    <div>${list.map(g => `<div class="item"><div><span class="ko t" style="font-size:18px">${esc(g.form)}</span> · ${esc(g.vi)} <span class="small mute">(${LV[g.level] || esc(g.level)})</span></div>
-      <button data-gst="${g.id}" class="${g.st === 2 ? "" : g.st === 1 ? "pri" : ""}" style="min-height:36px;padding:4px 10px;font-size:13px">${ST[g.st || 0]}</button>
-      ${g.ex ? `<div class="ex ko">${esc(g.ex)} <button class="icon ghost" style="min-height:32px" data-say="${esc(g.ex)}" aria-label="Nghe">🔊</button></div>` : ""}
-      ${g.note ? `<div class="ex"><span class="tag">TOPIK</span> ${esc(g.note)}</div>` : ""}</div>`).join("") || '<p class="mute">Chưa có mẫu nào.</p>'}</div>
+    <p class="mute">${S.grammar.length} mẫu · ${known} đã thuộc. Bấm vào một mẫu để xem cách kết hợp, khi nào dùng, lỗi dễ nhầm và ví dụ.</p></header>
+    <div class="filters">${[["all", "Tất cả"], ["topik", "TOPIK"], ...Object.entries(LV)].map(([k, n]) => `<button data-gf="${k}" aria-pressed="${gFilter === k && !gSearch}">${n}</button>`).join("")}
+      <input id="gsearch" placeholder="Tìm mẫu ngữ pháp" value="${esc(gSearch)}" style="flex:1;min-width:160px"></div>
+    <div class="list">${list.map(g => `<button class="gitem" data-gopen="${g.id}">
+      <span class="ko gform">${esc(g.form)}</span>
+      <span class="gmean">${esc(g.vi)}</span>
+      <span class="gmeta"><span class="tag ${g.st === 2 ? "jade" : g.st === 1 ? "red" : ""}" style="${g.st ? "" : "background:var(--grid);color:var(--mute)"}">${ST[g.st || 0]}</span> <span class="small mute">${LV[g.level] || esc(g.level)}</span>${g.note ? ' <span class="tag">TOPIK</span>' : ""}</span>
+      <span class="gchev" aria-hidden="true">›</span></button>`).join("") || '<p class="mute">Chưa có mẫu nào.</p>'}</div>
     <h2>Thêm mẫu ngữ pháp</h2>
     <form id="addGrammar" class="card"><div class="formgrid">
       <div><label for="gform">Mẫu ngữ pháp</label><input id="gform" class="ko" required></div>
@@ -532,6 +565,7 @@ function vStats() {
     </section></div></div>`;
 }
 let resetArm = false;
+const gDet = g => (g.k || g.u || g.w || g.x) ? { k: String(g.k || ""), u: String(g.u || ""), w: String(g.w || ""), x: Array.isArray(g.x) ? g.x.filter(Array.isArray).map(p => [String(p[0] || ""), String(p[1] || "")]) : [] } : null;
 function doImport(txt) {
   let j; try { j = JSON.parse(txt); } catch (e) { toast("JSON không hợp lệ, kiểm tra lại đoạn dán"); return; }
   let n = { l: 0, v: 0, g: 0, t: 0 };
@@ -541,7 +575,8 @@ function doImport(txt) {
   const have = new Set(S.vocab.map(c => c.ko));
   (j.vocab || []).forEach(v => { if (v && v.ko && !have.has(v.ko)) { S.vocab.push({ id: uid(), ko: String(v.ko), vi: String(v.vi || ""), ex: String(v.ex || ""), topik: !!v.topik, due: today(), iv: 0, ef: 2.5, reps: 0 }); have.add(v.ko); n.v++; } });
   const hg = new Set(S.grammar.map(g => g.form));
-  (j.grammar || []).forEach(g => { if (g && g.form && !hg.has(g.form)) { S.grammar.push({ id: uid(), level: String(g.level || "s1"), form: String(g.form), vi: String(g.vi || ""), ex: String(g.ex || ""), note: String(g.note || ""), topik: !!(g.note || g.topik), st: 0 }); n.g++; } });
+  (j.grammar || []).forEach(g => { if (g && g.form && !hg.has(g.form)) { S.grammar.push({ id: uid(), level: String(g.level || "s1"), form: String(g.form), vi: String(g.vi || ""), ex: String(g.ex || ""), note: String(g.note || ""), topik: !!(g.note || g.topik), st: 0, detail: gDet(g) }); n.g++; }
+    else if (g && g.form && gDet(g)) { const old = S.grammar.find(x => x.form === g.form); if (old) { old.detail = gDet(g); n.g++; } } });
   (j.tasks || []).forEach(t => { if (t && t.title) { S.tasks.push({ id: uid(), title: String(t.title), detail: String(t.detail || ""), due: /^\d{4}-\d{2}-\d{2}$/.test(t.due || "") ? t.due : "", done: false }); n.t++; } });
   save(); toast(`Đã nhập ${n.l} bài, ${n.v} từ, ${n.g} ngữ pháp, ${n.t} bài tập`); render();
 }
@@ -564,8 +599,10 @@ document.addEventListener("click", e => {
   if (ds.qn) { qSet.n = +ds.qn; return render(); }
   if (ds.qt) { qSet.types[ds.qt] = !qSet.types[ds.qt]; if (!Object.values(qSet.types).some(Boolean)) qSet.types.kv = true; return render(); }
   if (ds.vf) { vFilter = ds.vf; return render(); }
-  if (ds.gf) { gFilter = ds.gf; return render(); }
+  if (ds.gf) { gFilter = ds.gf; gSearch = ""; return render(); }
   if (ds.gst) { const g = S.grammar.find(x => x.id === ds.gst); g.st = ((g.st || 0) + 1) % 3; save(); return render(); }
+  if (ds.gopen) { gOpen = ds.gopen; render(); return window.scrollTo(0, 0); }
+  if (ds.gset !== undefined) { const g = S.grammar.find(x => x.id === gOpen); if (g) { g.st = +ds.gset; save(); toast("Đã lưu: " + ST[g.st]); } return render(); }
   if (ds.delv) { S.vocab = S.vocab.filter(c => c.id !== ds.delv); save(); toast("Đã xóa thẻ"); return render(); }
   if (ds.delt) { S.tasks = S.tasks.filter(t => t.id !== ds.delt); save(); return render(); }
   switch (ds.act) {
@@ -583,6 +620,7 @@ document.addEventListener("click", e => {
     case "qstart": { const src = quizSource()[qSet.src]; return startQuiz(shuffle(src).slice(0, qSet.n), false); }
     case "qnext": return nextQ();
     case "qwrong": { const ids = [...new Set(quiz.wrong)]; return startQuiz(ids.map(card), false); }
+    case "gback": { const id = gOpen; gOpen = null; render(); const el = document.querySelector('[data-gopen="' + id + '"]'); if (el) el.scrollIntoView({ block: "center" }); return; }
     case "vexit": vMode = null; learn = null; quiz = null; return render();
     case "import": return doImport($("#importText").value);
     case "early": {
@@ -621,6 +659,8 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("input", e => {
   if (e.target.id === "typeIn" && quiz) quiz.typed = e.target.value;
+  if (e.target.id === "gmine") { const g = S.grammar.find(x => x.id === e.target.dataset.gid); if (g) { g.mine = e.target.value; saveSoon(); } }
+  if (e.target.id === "gsearch") { gSearch = e.target.value; const pos = e.target.selectionStart; render(); const s = $("#gsearch"); s.focus(); s.setSelectionRange(pos, pos); }
   if (e.target.id === "note") { rec(viewDate).note = e.target.value; saveSoon(); }
   if (e.target.id === "vsearch") { vSearch = e.target.value; const pos = e.target.selectionStart; render(); const s = $("#vsearch"); s.focus(); s.setSelectionRange(pos, pos); }
 });
