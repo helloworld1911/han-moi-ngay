@@ -12,10 +12,10 @@ App web cài được lên điện thoại (PWA), chạy cả khi không có m�
 
 ## Cấu trúc
 - `public/` – toàn bộ app (HTML, JS, biểu tượng). Đây là thư mục được đưa lên web.
-- `wrangler.jsonc` – cấu hình Cloudflare Worker (tên `muddy-frost-3e4d`, phục vụ file tĩnh trong `public/`).
+- `wrangler.jsonc` – cấu hình Cloudflare Worker (tên `hanpark`, phục vụ file tĩnh trong `public/`).
 
 ## Deploy tự động bằng Cloudflare
-1. Cloudflare → Workers & Pages → `muddy-frost-3e4d` → **Settings → Builds** → **Connect** → chọn repo `helloworld1911/han-moi-ngay`, nhánh `main`.
+1. Cloudflare → Workers & Pages → `hanpark` → **Settings → Builds** → **Connect** → chọn repo `helloworld1911/han-moi-ngay`, nhánh `main`.
 2. Build command: để trống. Deploy command: `npx wrangler deploy`.
 3. Từ đó mỗi lần có commit mới trên `main`, Cloudflare tự deploy.
 
